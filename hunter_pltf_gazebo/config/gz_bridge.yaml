@@ -27,14 +27,17 @@
   gz_type_name: "gz.msgs.IMU"
   direction: "GZ_TO_ROS"
 
-# Body IMU standing in for the GNSS dual-antenna heading.
-- ros_topic_name: "gps_base/yaw"
+# Body IMU standing in for the GNSS dual-antenna heading. gnss_sim_covariance
+# adds heading noise and covariance and publishes gps_base/yaw.
+- ros_topic_name: "gps_base/yaw_gz"
   gz_topic_name: "gps_base/yaw"
   ros_type_name: "sensor_msgs/msg/Imu"
   gz_type_name: "gz.msgs.IMU"
   direction: "GZ_TO_ROS"
 
-- ros_topic_name: "gps_base/fix"
+# NavSat fix without covariance; gnss_sim_covariance adds it and publishes
+# gps_base/fix.
+- ros_topic_name: "gps_base/fix_gz"
   gz_topic_name: "/gps_base/fix"
   ros_type_name: "sensor_msgs/msg/NavSatFix"
   gz_type_name: "gz.msgs.NavSat"

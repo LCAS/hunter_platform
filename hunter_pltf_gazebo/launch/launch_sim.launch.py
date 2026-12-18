@@ -5,8 +5,9 @@ the robot description (robot_configurations) and the start pose. In the JABAS
 deployment Gazebo runs in its own container, so by default this launch does
 not start a Gazebo server: it waits for the world, applies the robot's physics
 settings, spawns the robot and starts the ROS side (robot_state_publisher,
-ros_gz_bridge, the ros2_control controller spawners and, if the robot has
-OAK-D W cameras, their bridge and point cloud node).
+ros_gz_bridge, the GNSS covariance relay, the ros2_control controller
+spawners and, if the robot has OAK-D W cameras, their bridge and point cloud
+node).
 
 The gz_ros2_control plugin, and with it the controller_manager, runs inside
 the Gazebo process. It reads the controller YAML named by
@@ -319,6 +320,15 @@ def generate_launch_description():
         output='screen',
     )
 
+    # The bridged GNSS fix and heading carry no covariance (and the heading no
+    # noise); this node adds both and publishes the real receiver's topics.
+    gnss_covariance = Node(
+        package=PACKAGE,
+        executable='gnss_sim_covariance.py',
+        name='gnss_sim_covariance',
+        output='screen',
+    )
+
     # The controller_manager only exists once the robot is in the world.
     joint_state_broadcaster_spawner = Node(
         package='controller_manager',
@@ -395,6 +405,7 @@ def generate_launch_description():
             target_action=joint_state_broadcaster_spawner,
             on_exit=[ackermann_controller_spawner])),
         bridge,
+        gnss_covariance,
         cleanup_guard,
         RegisterEventHandler(OnShutdown(on_shutdown=[delete_entity_on_shutdown])),
     ])
