@@ -5,7 +5,8 @@ the robot description (robot_configurations) and the start pose. In the JABAS
 deployment Gazebo runs in its own container, so by default this launch does
 not start a Gazebo server: it waits for the world, applies the robot's physics
 settings, spawns the robot and starts the ROS side (robot_state_publisher,
-ros_gz_bridge, the ros2_control controller spawners).
+ros_gz_bridge, the ros2_control controller spawners and, if the robot has
+OAK-D W cameras, their bridge and point cloud node).
 
 The gz_ros2_control plugin, and with it the controller_manager, runs inside
 the Gazebo process. It reads the controller YAML named by
@@ -14,6 +15,8 @@ sim_controllers_file, so that file must be readable by Gazebo as well:
 """
 
 import os
+import tempfile
+import xml.etree.ElementTree as ET
 
 import yaml
 
@@ -45,6 +48,11 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 PACKAGE = 'hunter_pltf_gazebo'
+GZ_MSG_TYPES = {
+    'Image': 'gz.msgs.Image',
+    'CameraInfo': 'gz.msgs.CameraInfo',
+    'Imu': 'gz.msgs.IMU',
+}
 
 
 def _load_physics_config(path):
@@ -66,6 +74,58 @@ def _load_physics_config(path):
         raise RuntimeError(f'{path}: gravity must contain three values')
     physics['gravity'] = [float(value) for value in gravity]
     return physics
+
+
+def _oakd_camera_bridges(robot_description):
+    """Return the ros_gz_bridge entries of each OAK-D W camera of the description."""
+    # robot_configurations' oakd_w.urdf.xacro gives camera <name> the Gazebo
+    # sensors <name>_rgbd, <name>_imu and, with its stereo pair, <name>_left and
+    # <name>_right. The ROS topics take the depthai-ros names. Every entry is
+    # lazy: the bridge subscribes to Gazebo only while a ROS node subscribes,
+    # and Gazebo renders a camera only while it has subscribers, so a camera
+    # nobody uses costs nothing. Gazebo's own RGB-D cloud is not bridged: it is
+    # labelled with the optical frame but written x-forward, so
+    # oakd_depth_to_points.py makes <name>/points from the depth image instead.
+    sensors = {}
+    for sensor in ET.fromstring(robot_description).iter('sensor'):
+        topic = (sensor.findtext('topic') or '').strip()
+        if topic:
+            sensors[sensor.get('name')] = (sensor.get('type'), topic)
+
+    def bridge(ros_topic, gz_topic, msg_type):
+        return {
+            'ros_topic_name': ros_topic,
+            'gz_topic_name': gz_topic,
+            'ros_type_name': f'sensor_msgs/msg/{msg_type}',
+            'gz_type_name': GZ_MSG_TYPES[msg_type],
+            'direction': 'GZ_TO_ROS',
+            'lazy': True,
+        }
+
+    cameras = {}
+    for sensor_name, (sensor_type, topic) in sensors.items():
+        if sensor_type != 'rgbd_camera' or not sensor_name.endswith('_rgbd'):
+            continue
+        name = sensor_name[:-len('_rgbd')]
+        bridges = [
+            bridge(f'{name}/rgb/image_raw', f'{topic}/image', 'Image'),
+            bridge(f'{name}/rgb/camera_info', f'{topic}/camera_info', 'CameraInfo'),
+            # Depth aligned to the colour camera, 32FC1 in metres.
+            bridge(f'{name}/stereo/image_raw', f'{topic}/depth_image', 'Image'),
+            bridge(f'{name}/stereo/camera_info', f'{topic}/camera_info', 'CameraInfo'),
+        ]
+        for side in ('left', 'right'):
+            sensor_type, image_topic = sensors.get(f'{name}_{side}', (None, ''))
+            if sensor_type == 'camera':
+                # Gazebo publishes a camera's info next to its image.
+                info_topic = image_topic.rsplit('/', 1)[0] + '/camera_info'
+                bridges.append(bridge(f'{name}/{side}/image_raw', image_topic, 'Image'))
+                bridges.append(bridge(f'{name}/{side}/camera_info', info_topic, 'CameraInfo'))
+        sensor_type, imu_topic = sensors.get(f'{name}_imu', (None, ''))
+        if sensor_type == 'imu':
+            bridges.append(bridge(f'{name}/imu/data', imu_topic, 'Imu'))
+        cameras[name] = bridges
+    return cameras
 
 
 def _robot_state_publisher(context):
@@ -91,7 +151,7 @@ def _robot_state_publisher(context):
         LaunchConfiguration('robot_xacro_file'),
         ' is_sim:=true',
         f' sim_controllers_file:={controllers_file}',
-    ])
+    ]).perform(context)
     actions.append(Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
@@ -102,6 +162,33 @@ def _robot_state_publisher(context):
         ],
         output='screen',
     ))
+
+    # Optional OAK-D W cameras: none, and no camera topics, unless the
+    # description has them.
+    cameras = _oakd_camera_bridges(robot_description)
+    if cameras:
+        bridge_config = os.path.join(
+            tempfile.mkdtemp(prefix='hunter_oakd_'), 'oakd_gz_bridge.yaml')
+        with open(bridge_config, 'w', encoding='utf-8') as config_file:
+            yaml.safe_dump(
+                [entry for bridges in cameras.values() for entry in bridges],
+                config_file, sort_keys=False)
+        actions.append(Node(
+            package='ros_gz_bridge',
+            executable='parameter_bridge',
+            name='oakd_gz_bridge',
+            arguments=['--ros-args', '-p', f'config_file:={bridge_config}'],
+            output='screen',
+        ))
+        # It stamps each cloud with its depth image's stamp, so it needs no
+        # /clock.
+        actions.append(Node(
+            package=PACKAGE,
+            executable='oakd_depth_to_points.py',
+            name='oakd_depth_to_points',
+            parameters=[{'cameras': list(cameras)}],
+            output='screen',
+        ))
     return actions
 
 
