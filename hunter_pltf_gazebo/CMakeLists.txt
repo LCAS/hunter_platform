@@ -28,4 +28,11 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  PROGRAMS
+    scripts/gz_entity_cleanup_guard.sh
+    scripts/gz_sensor_topic_guard.sh
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

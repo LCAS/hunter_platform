@@ -1,0 +1,41 @@
+# Gazebo Sim to ROS 2 bridges for the Hunter simulation (ros_gz_bridge).
+# Topic names match the real robot's drivers.
+
+- ros_topic_name: "clock"
+  gz_topic_name: "clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: "GZ_TO_ROS"
+
+# Livox MID-360 point clouds (livox_mid360_gz output, Livox driver layout).
+- ros_topic_name: "front_lidar/points"
+  gz_topic_name: "front_lidar/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: "GZ_TO_ROS"
+
+- ros_topic_name: "back_lidar/points"
+  gz_topic_name: "back_lidar/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: "GZ_TO_ROS"
+
+# IMU built into the front MID-360 (used by jabas_lio).
+- ros_topic_name: "front_lidar/imu"
+  gz_topic_name: "front_lidar/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: "GZ_TO_ROS"
+
+# Body IMU standing in for the GNSS dual-antenna heading.
+- ros_topic_name: "gps_base/yaw"
+  gz_topic_name: "gps_base/yaw"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: "GZ_TO_ROS"
+
+- ros_topic_name: "gps_base/fix"
+  gz_topic_name: "/gps_base/fix"
+  ros_type_name: "sensor_msgs/msg/NavSatFix"
+  gz_type_name: "gz.msgs.NavSat"
+  direction: "GZ_TO_ROS"
