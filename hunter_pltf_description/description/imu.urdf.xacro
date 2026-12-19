@@ -1,5 +1,12 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!--
+    IMU link, plus a Gazebo Sim (Harmonic) IMU sensor when is_sim is true.
+
+    The sensor publishes gz.msgs.IMU on `topic`; the simulation launch bridges
+    it to sensor_msgs/Imu with the same name. The Gazebo Sim world needs the
+    gz-sim-imu-system plugin.
+  -->
   <xacro:macro name="hunter_imu" params="name topic parent:=base_link x:=0.0 y:=0.0 z:=0.0 roll:=0.0 pitch:=0.0 yaw:=0.0 rpy:='' is_sim:=true update_rate:=50 angular_velocity_stddev:=0.01 linear_acceleration_stddev:=0.01">
     <xacro:property name="origin_rpy" value="${rpy if rpy else str(roll) + ' ' + str(pitch) + ' ' + str(yaw)}"/>
 
@@ -14,35 +21,69 @@
     <xacro:if value="${is_sim}">
       <gazebo reference="${name}_link">
         <sensor name="${name}_imu" type="imu">
-          <plugin filename="libgazebo_ros_imu_sensor.so" name="${name}_controller">
-            <ros>
-              <remapping>~/out:=${topic}</remapping>
-              <initial_orientation_as_reference>false</initial_orientation_as_reference>
-            </ros>
-            <frame_name>${name}_link</frame_name>
-          </plugin>
+          <topic>${topic}</topic>
+          <gz_frame_id>${name}_link</gz_frame_id>
           <always_on>true</always_on>
           <update_rate>${update_rate}</update_rate>
           <imu>
+            <!-- Report orientation in the ENU world frame so the absolute yaw
+                 includes the robot's spawn heading (the EKF reads the body
+                 IMU as the GNSS heading, /gps_base/yaw). -->
+            <orientation_reference_frame>
+              <localization>CUSTOM</localization>
+              <custom_rpy parent_frame="world">0 0 0</custom_rpy>
+            </orientation_reference_frame>
             <angular_velocity>
-              <noise type="gaussian">
-                <mean>0.0</mean>
-                <stddev>${angular_velocity_stddev}</stddev>
-              </noise>
-              <bias>
-                <mean>0.0</mean>
-                <stddev>0.0001</stddev>
-              </bias>
+              <x>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${angular_velocity_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </x>
+              <y>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${angular_velocity_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </y>
+              <z>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${angular_velocity_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </z>
             </angular_velocity>
             <linear_acceleration>
-              <noise type="gaussian">
-                <mean>0.0</mean>
-                <stddev>${linear_acceleration_stddev}</stddev>
-              </noise>
-              <bias>
-                <mean>0.0</mean>
-                <stddev>0.0001</stddev>
-              </bias>
+              <x>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${linear_acceleration_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </x>
+              <y>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${linear_acceleration_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </y>
+              <z>
+                <noise type="gaussian">
+                  <mean>0.0</mean>
+                  <stddev>${linear_acceleration_stddev}</stddev>
+                  <bias_mean>0.0</bias_mean>
+                  <bias_stddev>0.0001</bias_stddev>
+                </noise>
+              </z>
             </linear_acceleration>
           </imu>
         </sensor>

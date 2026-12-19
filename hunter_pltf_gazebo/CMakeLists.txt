@@ -28,4 +28,13 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  PROGRAMS
+    scripts/gz_entity_cleanup_guard.sh
+    scripts/gz_sensor_topic_guard.sh
+    scripts/oakd_depth_to_points.py
+    scripts/gnss_sim_covariance.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()
