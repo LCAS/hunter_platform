@@ -129,8 +129,36 @@ def _oakd_camera_bridges(robot_description):
     return cameras
 
 
-def _robot_state_publisher(context):
-    """Expand the description with a controller file Gazebo can read."""
+def _drive_controller_name(controllers_file):
+    """Return the name of the one drive controller the controller YAML defines.
+
+    The drive spawner requests this name, so it always matches the file that
+    gz_ros2_control loads, whether that is sim_controllers_file or the
+    hunter_description fallback. The drive controller is every controller of
+    controller_manager.ros__parameters except the joint state broadcaster.
+    """
+    with open(controllers_file, encoding='utf-8') as config_file:
+        config = yaml.safe_load(config_file) or {}
+    manager = (config.get('controller_manager') or {}).get('ros__parameters') or {}
+    drive = sorted(
+        name for name, value in manager.items()
+        if isinstance(value, dict) and 'type' in value
+        and value['type'] != 'joint_state_broadcaster/JointStateBroadcaster'
+    )
+    if len(drive) != 1:
+        raise RuntimeError(
+            f'{controllers_file}: expected exactly one drive controller (besides '
+            'joint_state_broadcaster) in controller_manager.ros__parameters, '
+            f'found {drive or "none"}')
+    return drive[0]
+
+
+def _robot_state_publisher(context, controllers):
+    """Expand the description with a controller file Gazebo can read.
+
+    Stores the drive controller of that file in controllers['drive'] for the
+    drive spawner.
+    """
     controllers_file = LaunchConfiguration('sim_controllers_file').perform(context)
     actions = []
     if not os.path.isfile(controllers_file):
@@ -145,6 +173,11 @@ def _robot_state_publisher(context):
             'workspace can read.'
         )))
         controllers_file = fallback
+
+    if LaunchConfiguration('use_ros2_control').perform(context).lower() == 'true':
+        controllers['drive'] = _drive_controller_name(controllers_file)
+        actions.append(LogInfo(msg=(
+            f"[{PACKAGE}] Drive controller: {controllers['drive']} ({controllers_file})")))
 
     robot_description = Command([
         FindExecutable(name='xacro'),
@@ -337,12 +370,22 @@ def generate_launch_description():
         condition=IfCondition(use_ros2_control),
         output='screen',
     )
-    ackermann_controller_spawner = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=['ackermann_controller', '--controller-manager-timeout', '120'],
+    # The drive controller's name comes from the controller YAML that
+    # _robot_state_publisher chose, so the spawner cannot ask for a controller
+    # the loaded file does not define.
+    controllers = {}
+
+    def drive_controller_spawner_node(_context):
+        return [Node(
+            package='controller_manager',
+            executable='spawner',
+            arguments=[controllers['drive'], '--controller-manager-timeout', '120'],
+            output='screen',
+        )]
+
+    drive_controller_spawner = OpaqueFunction(
+        function=drive_controller_spawner_node,
         condition=IfCondition(use_ros2_control),
-        output='screen',
     )
 
     cleanup_guard = ExecuteProcess(
@@ -387,7 +430,7 @@ def generate_launch_description():
             description='Controller YAML for gz_ros2_control, as seen by the Gazebo process'),
         DeclareLaunchArgument('robot_xacro_file', default_value=default_xacro),
 
-        OpaqueFunction(function=_robot_state_publisher),
+        OpaqueFunction(function=_robot_state_publisher, args=[controllers]),
         gazebo_server,
         gazebo_gui,
         wait_for_gazebo,
@@ -403,7 +446,7 @@ def generate_launch_description():
             target_action=spawn_entity, on_exit=[joint_state_broadcaster_spawner])),
         RegisterEventHandler(OnProcessExit(
             target_action=joint_state_broadcaster_spawner,
-            on_exit=[ackermann_controller_spawner])),
+            on_exit=[drive_controller_spawner])),
         bridge,
         gnss_covariance,
         cleanup_guard,
