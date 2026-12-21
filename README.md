@@ -20,7 +20,13 @@ This repository provides essential tools for working with the Hunter platform, e
 - Viewing and managing the robot's description.
 - Simulating the robot in Gazebo with physics and environment interactions.
 
-These packages use the ROS 2 launch system to manage nodes and configurations. This repository is dependent of [hunter_robot](https://github.com/LCAS/hunter_robot.git) repository. 
+These packages use the ROS 2 launch system to manage nodes and configurations. This repository is dependent of [hunter_robot](https://github.com/LCAS/hunter_robot.git) repository.
+
+> **Gazebo Sim (Harmonic):** `hunter_pltf_gazebo` needs a `hunter_description` that loads `gz_ros2_control` and takes its controller YAML from the `sim_controllers_file` xacro argument. hunter_robot's default branch (`main`, e073b27) still loads the Gazebo Classic `gazebo_ros2_control` plugin with a hardcoded YAML, so Harmonic creates no controller manager. Until that work is merged, use hunter_robot's [`feat/gz-harmonic-sim`](https://github.com/LCAS/hunter_robot/tree/feat/gz-harmonic-sim) branch (2b7f6b5 or later):
+>
+> ```bash
+> git clone -b feat/gz-harmonic-sim https://github.com/LCAS/hunter_robot.git
+> ```
 
 ## Package Details
 

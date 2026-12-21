@@ -9,6 +9,16 @@
   <xacro:property name="noise_mean" value="0.0"/>
   <xacro:property name="noise_stddev" value="0.01"/>
 
+  <!-- Raw GPU-lidar grid the Livox scan pattern is sampled from (simulation
+       only). Rendering cost grows with the grid, so a robot description can
+       lower it by declaring these properties before including this file;
+       Gazebo with software rendering cannot keep two 1024 x 256 grids at
+       10 Hz. -->
+  <xacro:property name="mid360_sim_horizontal_samples" default="512"/>
+  <xacro:property name="mid360_sim_vertical_samples" default="128"/>
+  <xacro:property name="mid360_sim_min_elevation" value="${-7.22 / 180 * M_PI}"/>
+  <xacro:property name="mid360_sim_max_elevation" value="${55.22 / 180 * M_PI}"/>
+
   <xacro:property name="mass" value="0.4"/>
   <xacro:property name="length" value="0.1"/>
   <xacro:property name="width" value="0.06"/>
@@ -66,21 +76,21 @@
           <topic>${raw_topic}</topic>
           <gz_frame_id>${frame_id}</gz_frame_id>
           <pose>0 0 0 0 0 0</pose>
-          <visualize>true</visualize>
+          <visualize>false</visualize>
           <update_rate>10</update_rate>
           <lidar>
             <scan>
               <horizontal>
-                <samples>1024</samples>
+                <samples>${mid360_sim_horizontal_samples}</samples>
                 <resolution>1</resolution>
                 <min_angle>${-M_PI}</min_angle>
                 <max_angle>${M_PI}</max_angle>
               </horizontal>
               <vertical>
-                <samples>256</samples>
+                <samples>${mid360_sim_vertical_samples}</samples>
                 <resolution>1</resolution>
-                <min_angle>${-7.22 / 180 * M_PI}</min_angle>
-                <max_angle>${55.22 / 180 * M_PI}</max_angle>
+                <min_angle>${mid360_sim_min_elevation}</min_angle>
+                <max_angle>${mid360_sim_max_elevation}</max_angle>
               </vertical>
             </scan>
             <range>
@@ -107,10 +117,10 @@
           <max_range>${laser_max_range}</max_range>
           <range_noise_stddev>${noise_stddev}</range_noise_stddev>
           <angular_noise_stddev>0.0</angular_noise_stddev>
-          <input_horizontal_samples>1024</input_horizontal_samples>
-          <input_vertical_samples>256</input_vertical_samples>
-          <input_min_elevation>${-7.22 / 180 * M_PI}</input_min_elevation>
-          <input_max_elevation>${55.22 / 180 * M_PI}</input_max_elevation>
+          <input_horizontal_samples>${mid360_sim_horizontal_samples}</input_horizontal_samples>
+          <input_vertical_samples>${mid360_sim_vertical_samples}</input_vertical_samples>
+          <input_min_elevation>${mid360_sim_min_elevation}</input_min_elevation>
+          <input_max_elevation>${mid360_sim_max_elevation}</input_max_elevation>
         </plugin>
       </gazebo>
     </xacro:if>

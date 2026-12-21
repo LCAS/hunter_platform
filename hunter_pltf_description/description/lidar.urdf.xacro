@@ -39,17 +39,21 @@
 
 
     <xacro:if value="${is_sim}">
+    <!-- Gazebo Sim (Harmonic) 2D lidar. Publishes gz.msgs.LaserScan on
+         /${name}_scan (bridge it to sensor_msgs/LaserScan). The world needs
+         the gz-sim-sensors-system plugin. -->
     <gazebo reference="${name}_link">
-        <material>Gazebo/Black</material>
-
-        <sensor name="${name}_laser" type="ray">
+        <sensor name="${name}_laser" type="gpu_lidar">
+            <topic>${name}_scan</topic>
+            <gz_frame_id>${name}_link</gz_frame_id>
             <pose> 0 0 0 0 0 0 </pose>
             <visualize>false</visualize>
             <update_rate>10</update_rate>
-            <ray>
+            <lidar>
                 <scan>
                     <horizontal>
                         <samples>360</samples>
+                        <resolution>1</resolution>
                         <min_angle>-3.14</min_angle>
                         <max_angle>3.14</max_angle>
                     </horizontal>
@@ -57,16 +61,9 @@
                 <range>
                     <min>0.3</min>
                     <max>12</max>
+                    <resolution>0.01</resolution>
                 </range>
-            </ray>
-            <plugin name="${name}_controller" filename="libgazebo_ros_ray_sensor.so">
-                <name>${name}</name>
-                <ros>
-                    <argument>~/out:=${name}_scan</argument>
-                </ros>
-                <output_type>sensor_msgs/LaserScan</output_type>
-                <frame_name>${name}_link</frame_name>
-            </plugin>
+            </lidar>
         </sensor>
     </gazebo>
 
