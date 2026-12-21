@@ -34,6 +34,11 @@
    <!-- <xacro:hunter_gps name="$(arg prefix)front_antenna" is_sim="$(arg is_sim)" x="0.5" y="-0.245" z="0.80"/> -->
 
    <xacro:mid360 name="$(arg prefix)front_lidar_link" topic="front_lidar/points" origin_xyz="0.56 0.235 0.46" origin_rpy="${front_lidar_rpy}" is_sim="$(arg is_sim)"/>
+   <!-- IMU built into the front MID-360 (the mid360 macro models only the
+        lidar). gz_bridge.yaml bridges it to /front_lidar/imu, the IMU input of
+        jabas_lio; same mount and noise as the JABAS robot_configurations
+        description. -->
+   <xacro:hunter_imu name="$(arg prefix)front_lidar_imu" parent="$(arg prefix)front_lidar_link" is_sim="$(arg is_sim)" x="0.0" y="0.0" z="-0.047" topic="front_lidar/imu" update_rate="200" angular_velocity_stddev="0.005" linear_acceleration_stddev="0.02"/>
    <xacro:mid360 name="$(arg prefix)back_lidar_link" topic="back_lidar/points" origin_xyz="-0.56 -0.235 0.46" origin_rpy="${back_lidar_rpy}" is_sim="$(arg is_sim)"/>
 
 </robot>
